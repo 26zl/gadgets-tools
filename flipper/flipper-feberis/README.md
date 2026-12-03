@@ -115,7 +115,7 @@ c++ -std=c++17 -O2 tests/track_test.cpp -o /tmp/tk && /tmp/tk                   
 c++ -std=c++17 -O2 tests/format_test.cpp -o /tmp/fmt && /tmp/fmt                  # CSV/JSON escaping (injection + UTF-8)
 ```
 
-CI (`.github/workflows/ci.yml`) also runs a firmware build on every push.
+CI (`.github/workflows/ci.yml`) also runs a firmware build on every push to `main` and every pull request.
 
 ---
 
