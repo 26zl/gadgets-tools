@@ -38,6 +38,10 @@ node_modules/
 
 # Tool output
 geotagged.*
+# Captured tracks and exports hold location data.
+*.gpx
+*.geojson
+*.csv
 
 # macOS
 .DS_Store
