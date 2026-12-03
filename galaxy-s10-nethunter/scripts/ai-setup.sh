@@ -48,10 +48,14 @@ apt-get install -y --no-install-recommends build-essential cmake git curl libcur
 
 step "3/6  Build llama.cpp with dotprod forced"
 if [ ! -d "$LLAMA_SRC/.git" ]; then
-  [ -n "$LLAMA_COMMIT" ] || { echo "LLAMA_COMMIT is unset — edit ai-setup.sh to pin a reviewed commit (see TODO)."; exit 1; }
+  [ -n "$LLAMA_COMMIT" ] || { echo "LLAMA_COMMIT is unset — edit ai-setup.sh to pin a reviewed commit."; exit 1; }
+  [ ! -e "$LLAMA_SRC" ] || rmdir "$LLAMA_SRC" || { echo "$LLAMA_SRC exists but is not a git checkout — move it away"; exit 1; }
+  # Check out beside the target and move it into place, so a failed or interrupted run leaves no unpinned tree to build.
+  rm -rf "$LLAMA_SRC.new"
   # Blobless partial clone keeps it lean while still allowing checkout of the pinned commit.
-  git clone --filter=blob:none https://github.com/ggml-org/llama.cpp "$LLAMA_SRC" || { echo "llama.cpp clone failed"; exit 1; }
-  git -C "$LLAMA_SRC" checkout --detach "$LLAMA_COMMIT" || { echo "cannot check out $LLAMA_COMMIT"; exit 1; }
+  git clone --filter=blob:none --no-checkout https://github.com/ggml-org/llama.cpp "$LLAMA_SRC.new" || { echo "llama.cpp clone failed"; exit 1; }
+  git -C "$LLAMA_SRC.new" checkout --detach "$LLAMA_COMMIT" || { echo "cannot check out $LLAMA_COMMIT"; exit 1; }
+  mv "$LLAMA_SRC.new" "$LLAMA_SRC" || { echo "cannot move the checkout to $LLAMA_SRC"; exit 1; }
 fi
 cd "$LLAMA_SRC" || { echo "cannot enter $LLAMA_SRC"; exit 1; }
 if [ ! -x build/bin/llama-cli ]; then
