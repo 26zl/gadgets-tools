@@ -70,7 +70,8 @@ fi
 echo "== netsec-auditor (in chroot) =="
 auditor=""
 for candidate in /usr/local/bin/netsec-auditor /root/.local/bin/netsec-auditor; do
-  if [ -x "$K$candidate" ]; then auditor="$candidate"; break; fi
+  # pipx and setup.sh link these by absolute path, which resolves only from inside the chroot.
+  if chroot "$K" /usr/bin/test -x "$candidate" 2>/dev/null; then auditor="$candidate"; break; fi
 done
 if [ -n "$auditor" ]; then
   if chroot "$K" "$auditor" --version >/dev/null 2>&1; then

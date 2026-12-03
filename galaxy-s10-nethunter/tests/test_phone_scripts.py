@@ -78,6 +78,11 @@ elif name == "prepare-upgrade.sh":
     sys.exit(int(os.environ.get("DOWNLOAD_STATUS", "0")))
 elif name == "verify.sh":
     sys.exit(0)
+elif name == "id":
+    print("0")
+elif name == "chroot":
+    auditor = os.environ.get("CHROOT_AUDITOR")
+    sys.exit(0 if auditor and args[1:] in (["/usr/bin/test", "-x", auditor], [auditor, "--version"]) else 1)
 else:
     sys.exit(99)
 '''
@@ -379,6 +384,23 @@ class PhoneScriptTests(unittest.TestCase):
                 del self.env[variable]
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertEqual(result.stdout.count(marker), 4)
+
+    def test_doctor_checks_netsec_auditor_inside_the_chroot(self):
+        # The installed links are absolute, so only the chroot can resolve them.
+        source = (SCRIPTS / "phone-doctor.sh").read_text()
+        # Absent chroot and device paths keep the doctor away from the host's own mounts and hardware.
+        source = source.replace("K=/data/local/nhsystem/kali-arm64",
+                                f"K={shlex.quote(str(self.root / 'kali'))}")
+        for device in ("/dev/ttyACM0", "/sys/class/net/wlan2"):
+            source = source.replace(device, str(self.root / "absent" / Path(device).name))
+        (self.root / "phone-doctor.sh").write_text(source)
+        for name in ("id", "getprop", "pm", "getenforce", "chroot"):
+            self.stub(name, self.bin)
+        self.env["CHROOT_AUDITOR"] = "/usr/local/bin/netsec-auditor"
+        result = self.run_script("phone-doctor.sh", directory=self.root)
+        self.assertIn("netsec-auditor installed and runs", result.stdout)
+        self.assertIn(["chroot", str(self.root / "kali"), "/usr/local/bin/netsec-auditor", "--version"],
+                      self.calls())
 
 
 if __name__ == "__main__":
