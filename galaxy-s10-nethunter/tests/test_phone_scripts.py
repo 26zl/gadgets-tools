@@ -60,7 +60,9 @@ elif name in ("curl", "gh"):
     if status:
         sys.exit(status)
     if name == "gh":
-        (Path(args[args.index("--dir") + 1]) / "synthetic-arm64.apk").write_bytes(b"synthetic APK")
+        zip_asset = args[args.index("--pattern") + 1].endswith(".zip")
+        asset = "synthetic-release.zip" if zip_asset else "synthetic-arm64.apk"
+        (Path(args[args.index("--dir") + 1]) / asset).write_bytes(b"synthetic release asset")
     elif "-o" in args:
         Path(args[args.index("-o") + 1]).write_bytes(b"synthetic APK")
     else:
@@ -365,6 +367,18 @@ class PhoneScriptTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertFalse(any(call[0] in ("gh", "curl") for call in self.calls()))
                 self.assertFalse(any(call[:2] == ["adb", "install"] for call in self.calls()))
+
+    def test_magisk_modules_report_staging_failures_in_exit_status(self):
+        result = self.run_script("magisk-modules.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.count("  OK   "), 4)
+        for variable, marker in (("DOWNLOAD_STATUS", "  MISS "), ("PUSH_STATUS", "  FAIL ")):
+            with self.subTest(failure=variable):
+                self.env[variable] = "12"
+                result = self.run_script("magisk-modules.sh")
+                del self.env[variable]
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.count(marker), 4)
 
 
 if __name__ == "__main__":
