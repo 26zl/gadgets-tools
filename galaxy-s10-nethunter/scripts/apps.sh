@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the Android app pack via adb from official sources (GitHub/GitLab/F-Droid).
 # Idempotent — skips apps already installed. Needs: adb, gh, curl, python3.
-# Magisk modules (LSPosed, PlayIntegrityFix, Shamiko) are NOT here — install via the Magisk app.
+# Magisk modules are NOT here — magisk-modules.sh stages them for the Magisk app.
 # Usage: ./apps.sh
 set -uo pipefail
 ADB=""; for c in adb "$HOME/Library/Android/sdk/platform-tools/adb" /opt/homebrew/bin/adb /usr/local/bin/adb /usr/lib/android-sdk/platform-tools/adb "$HOME/Android/Sdk/platform-tools/adb"; do
@@ -88,6 +88,6 @@ for e in "${GH_APPS[@]}"; do
 done
 
 echo
-echo "Magisk modules (via Magisk app): LSPosed, PlayIntegrityFix, Shamiko."
+echo "Magisk modules (LSPosed, Shamiko, PlayIntegrityFork, ReZygisk): stage with ./magisk-modules.sh, install in the Magisk app."
 echo "Hardened Firefox alternative: IronFox (F-Droid / gitlab.com/ironfox-oss)."
 exit "$failed"

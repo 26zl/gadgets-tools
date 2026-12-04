@@ -60,7 +60,9 @@ elif name in ("curl", "gh"):
     if status:
         sys.exit(status)
     if name == "gh":
-        (Path(args[args.index("--dir") + 1]) / "synthetic-arm64.apk").write_bytes(b"synthetic APK")
+        zip_asset = args[args.index("--pattern") + 1].endswith(".zip")
+        asset = "synthetic-release.zip" if zip_asset else "synthetic-arm64.apk"
+        (Path(args[args.index("--dir") + 1]) / asset).write_bytes(b"synthetic release asset")
     elif "-o" in args:
         Path(args[args.index("-o") + 1]).write_bytes(b"synthetic APK")
     else:
@@ -76,6 +78,11 @@ elif name == "prepare-upgrade.sh":
     sys.exit(int(os.environ.get("DOWNLOAD_STATUS", "0")))
 elif name == "verify.sh":
     sys.exit(0)
+elif name == "id":
+    print("0")
+elif name == "chroot":
+    auditor = os.environ.get("CHROOT_AUDITOR")
+    sys.exit(0 if auditor and args[1:] in (["/usr/bin/test", "-x", auditor], [auditor, "--version"]) else 1)
 else:
     sys.exit(99)
 '''
@@ -365,6 +372,35 @@ class PhoneScriptTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertFalse(any(call[0] in ("gh", "curl") for call in self.calls()))
                 self.assertFalse(any(call[:2] == ["adb", "install"] for call in self.calls()))
+
+    def test_magisk_modules_report_staging_failures_in_exit_status(self):
+        result = self.run_script("magisk-modules.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.count("  OK   "), 4)
+        for variable, marker in (("DOWNLOAD_STATUS", "  MISS "), ("PUSH_STATUS", "  FAIL ")):
+            with self.subTest(failure=variable):
+                self.env[variable] = "12"
+                result = self.run_script("magisk-modules.sh")
+                del self.env[variable]
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.count(marker), 4)
+
+    def test_doctor_checks_netsec_auditor_inside_the_chroot(self):
+        # The installed links are absolute, so only the chroot can resolve them.
+        source = (SCRIPTS / "phone-doctor.sh").read_text()
+        # Absent chroot and device paths keep the doctor away from the host's own mounts and hardware.
+        source = source.replace("K=/data/local/nhsystem/kali-arm64",
+                                f"K={shlex.quote(str(self.root / 'kali'))}")
+        for device in ("/dev/ttyACM0", "/sys/class/net/wlan2"):
+            source = source.replace(device, str(self.root / "absent" / Path(device).name))
+        (self.root / "phone-doctor.sh").write_text(source)
+        for name in ("id", "getprop", "pm", "getenforce", "chroot"):
+            self.stub(name, self.bin)
+        self.env["CHROOT_AUDITOR"] = "/usr/local/bin/netsec-auditor"
+        result = self.run_script("phone-doctor.sh", directory=self.root)
+        self.assertIn("netsec-auditor installed and runs", result.stdout)
+        self.assertIn(["chroot", str(self.root / "kali"), "/usr/local/bin/netsec-auditor", "--version"],
+                      self.calls())
 
 
 if __name__ == "__main__":

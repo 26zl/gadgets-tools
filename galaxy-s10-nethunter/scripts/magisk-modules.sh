@@ -11,14 +11,16 @@ ADB=""; for c in adb "$HOME/Library/Android/sdk/platform-tools/adb" /opt/homebre
 command -v gh >/dev/null || { echo "gh (GitHub CLI) required"; exit 1; }
 DL=/sdcard/Download; TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 "$ADB" shell mkdir -p "$DL" 2>/dev/null
+failed=0
 pick(){ find "$TMP" -maxdepth 1 -type f -name "$1" 2>/dev/null | grep -viE 'debug' | head -1; }
 stage(){ local repo="$1" pat="$2" label="$3" z
   find "$TMP" -name '*.zip' -delete 2>/dev/null
   gh release download --repo "$repo" --pattern "$pat" --dir "$TMP" --clobber 2>/dev/null \
     || gh release download --repo "$repo" --pattern '*.zip' --dir "$TMP" --clobber 2>/dev/null
   z="$(pick '*.zip')"
-  if [ -n "$z" ]; then "$ADB" push "$z" "$DL/" >/dev/null 2>&1 && echo "  OK   $label -> $(basename "$z")"
-  else echo "  MISS $label ($repo)"; fi
+  if [ -z "$z" ]; then echo "  MISS $label ($repo)"; failed=1
+  elif "$ADB" push "$z" "$DL/" >/dev/null 2>&1; then echo "  OK   $label -> $(basename "$z")"
+  else echo "  FAIL $label (adb push to $DL)"; failed=1; fi
 }
 echo "Staging Magisk module zips -> $DL"
 stage "JingMatrix/LSPosed"        "*zygisk-release.zip"  "LSPosed (Vector, Android 16)"
@@ -29,3 +31,4 @@ echo
 echo "Install: Magisk -> Modules -> Install from storage -> $DL -> reboot."
 echo "If you use ReZygisk, DISABLE Magisk's built-in Zygisk (Settings) — they conflict."
 "$ADB" shell ls -la "$DL" 2>/dev/null | grep -i '\.zip'
+exit "$failed"
