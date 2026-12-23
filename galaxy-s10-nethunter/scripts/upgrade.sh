@@ -15,7 +15,7 @@ HD="";  for c in heimdall /opt/local/bin/heimdall /usr/bin/heimdall; do command 
 ok(){   printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 step(){ printf '\n\033[1;36m[STEP] %s\033[0m\n' "$*"; read -rp '       Press Enter when done... ' _; }
 wait_auth(){ printf '       waiting for phone (approve the USB-debugging prompt if shown)...\n'; until [ "$("$ADB" get-state 2>/dev/null)" = device ]; do sleep 2; done; }
-sha256(){ command -v sha256sum >/dev/null 2>&1 && sha256sum "$@" || shasum -a 256 "$@"; }
+sha256(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 sha256c(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "$@"; else shasum -a 256 -c "$@"; fi; }
 
 ok "Galaxy S10 NetHunter — guided upgrade"
@@ -23,6 +23,11 @@ echo "adb=$ADB   heimdall=$($HD version 2>&1 | tail -1)"
 
 ok "Current state"
 "$HERE/verify.sh" || echo "(phone not connected / not booted — fine for a fresh install)"
+# heimdall cannot tell which phone is in Download mode, so any phone adb can see must be the S10.
+if [ "$("$ADB" get-state 2>/dev/null)" = device ]; then
+  attached="$("$ADB" shell getprop ro.product.device 2>/dev/null | tr -d '\r')"
+  [ "$attached" = beyond1lte ] || { echo "The phone adb sees is '$attached', not beyond1lte — unplug it. Aborting."; exit 1; }
+fi
 
 step "Download the pinned files (LineageOS, Magisk, vbmeta, Kali installer) to $DIR"
 "$HERE/prepare-upgrade.sh" "$DIR"
@@ -39,6 +44,13 @@ for f in recovery.img vbmeta.img boot.img; do
 done
 echo "  LineageOS: ${LIN:-MISSING}"; echo "  Magisk:    ${MAG:-MISSING}"; echo "  Kali:      ${KAL:-MISSING}"
 [ -n "$LIN" ] && [ -n "$MAG" ] && [ -n "$KAL" ] || { echo "Some files missing — check prepare-upgrade output."; exit 1; }
+
+echo
+echo "Next: flash recovery + vbmeta, then format the phone — everything on it is erased."
+echo "Back up app data, shared storage and the Kali chroot first. heimdall cannot check which phone"
+echo "is attached: only the Galaxy S10 (SM-G973F) may be plugged in."
+read -rp "Type 'beyond1lte' to continue: " reply || reply=""
+[ "$reply" = beyond1lte ] || { echo "aborted."; exit 1; }
 
 step "Put the phone in DOWNLOAD mode (Vol-Down + Bixby + USB, then Vol-Up)"
 "$HD" flash --RECOVERY recovery.img --VBMETA vbmeta.img --no-reboot
