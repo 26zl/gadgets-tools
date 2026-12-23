@@ -56,11 +56,12 @@ else echo "!! esptool not found — install: pip install esptool"; exit 1; fi
 read -rp "==> Flash firmware to $PORT (esp32s3)? [y/N] " reply || reply=""
 case "$reply" in y | Y | yes | YES) ;; *) echo "aborted."; exit 1 ;; esac
 
-# --chip makes esptool refuse a board that is a different chip.
+# --chip makes esptool refuse a board that is a different chip. --after no_reset keeps the board in the
+# bootloader for the write: a reset would start firmware that may not let esptool back in on its own.
 if [ "${NO_BACKUP:-}" != 1 ]; then
   BACKUP="${BACKUP_DIR:-$PWD}/t-dongle-s3-backup-$(date +%Y%m%d-%H%M%S).bin"
   echo "==> saving the current flash to $BACKUP"
-  "${ESPTOOL[@]}" --chip esp32s3 --port "$PORT" --baud 921600 read_flash 0 ALL "$BACKUP" \
+  "${ESPTOOL[@]}" --chip esp32s3 --port "$PORT" --baud 921600 --after no_reset read_flash 0 ALL "$BACKUP" \
     || { echo "!! backup failed — not flashing (NO_BACKUP=1 skips the backup)"; exit 1; }
 fi
 

@@ -126,7 +126,7 @@ elif name == "esptool.py" and failure == "backup" and "read_flash" in args:
                 result, calls = self.run_flash(device)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 esptool = [line for line in calls.splitlines() if line.startswith("esptool.py ")]
-                self.assertIn("read_flash 0 ALL", esptool[0])
+                self.assertIn("--after no_reset read_flash 0 ALL", esptool[0])
                 self.assertIn(f"--chip {chip} ", esptool[0])
                 self.assertIn("write_flash", esptool[1])
 
