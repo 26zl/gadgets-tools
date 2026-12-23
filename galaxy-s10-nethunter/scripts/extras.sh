@@ -10,7 +10,7 @@ ADB=""; for c in adb "$HOME/Library/Android/sdk/platform-tools/adb" /opt/homebre
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 pkgs="$("$ADB" shell pm list packages 2>/dev/null | tr -d '\r')"
 failed=0
-has(){ printf '%s\n' "$pkgs" | grep -Fxq "package:$1"; }
+has(){ grep -Fxq "package:$1" <<< "$pkgs"; }
 pick(){ find "$TMP" -maxdepth 1 -type f -name '*.apk' 2>/dev/null | grep -viE 'debug|x86|armeabi|SafeSites' | grep -iE 'arm64|universal' | head -1; }
 
 fdroid(){ local pkg="$1" label="$2" vc

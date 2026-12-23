@@ -13,7 +13,7 @@ VBMETA_TAG="nethunter-23.0"   # sha256 = GitHub release digest of its vbmeta.img
 VBMETA_SHA256="86887bf12fc25b1a03a74e8cca760d354f81243c4984cd5555c908c79697f417"
 NH_IMAGES="https://kali.download/nethunter-images/current"
 
-sha256() { command -v sha256sum >/dev/null 2>&1 && sha256sum "$@" || shasum -a 256 "$@"; }
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 have() { [ -f "$1" ] && [ "$(sha256 "$1" | awk '{print $1}')" = "$2" ]; }
 verify() { # <file> <expected-sha256>
   local got

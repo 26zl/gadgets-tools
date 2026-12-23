@@ -8,7 +8,7 @@ set -uo pipefail
 command -v apt-get >/dev/null 2>&1 || { echo "Run this INSIDE the Kali chroot (no apt-get here)."; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "Run as root inside the chroot."; exit 1; }
 step(){ printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
-sha256(){ command -v sha256sum >/dev/null 2>&1 && sha256sum "$@" || shasum -a 256 "$@"; }
+sha256(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
 LLAMA_SRC=/opt/llama.cpp
 MODELS=/opt/models
@@ -107,7 +107,8 @@ echo "    llm (3B), llmf (1B) installed"
 step "6/6  Verify"
 echo -n "    claude:    "; command -v claude >/dev/null 2>&1 && claude --version 2>/dev/null | head -1 || echo MISSING
 echo -n "    llm/llmf:  "; { command -v llm && command -v llmf; } >/dev/null 2>&1 && echo ok || echo MISSING
-echo    "    models:    $(ls -1 "$MODELS"/*.gguf 2>/dev/null | wc -l | tr -d ' ') gguf in $MODELS"
+ng=0; for g in "$MODELS"/*.gguf; do [ -e "$g" ] && ng=$((ng+1)); done
+echo    "    models:    $ng gguf in $MODELS"
 echo -n "    llmf live: "; timeout 60 llmf "Reply with exactly: ok" 2>/dev/null | tr -d '\n' | grep -oiE 'ok' | head -1 || echo "(no output)"
 
 cat <<'DONE'

@@ -12,7 +12,7 @@ command -v gh >/dev/null || { echo "gh (GitHub CLI) required"; exit 1; }
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 pkgs="$("$ADB" shell pm list packages 2>/dev/null | tr -d '\r')"
 failed=0
-has(){ printf '%s\n' "$pkgs" | grep -Fxq "package:$1"; }
+has(){ grep -Fxq "package:$1" <<< "$pkgs"; }
 
 pick_best(){ # choose the arm64/universal, non-debug apk in $TMP
   local f
