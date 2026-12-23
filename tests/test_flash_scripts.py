@@ -56,8 +56,10 @@ elif name == "unzip":
         (destination / filename).write_bytes(b"synthetic extracted image")
 elif name == "esptool.py" and failure == "flash" and "write_flash" in args:
     sys.exit(1)
-elif name == "esptool.py" and failure == "backup" and "read_flash" in args:
-    sys.exit(1)
+elif name == "esptool.py" and "read_flash" in args:
+    if failure == "backup":
+        sys.exit(1)
+    Path(args[-1]).write_bytes(b"synthetic backup")
 '''
             for name in ("gh", "curl", "unzip", "esptool.py"):
                 executable = mock_bin / name
@@ -78,7 +80,8 @@ elif name == "esptool.py" and failure == "backup" and "read_flash" in args:
                 input=reply, text=True, capture_output=True, env=environment, timeout=10,
             )
             calls = log.read_text() if log.exists() else ""
-            self.assertEqual(sorted(p.name for p in work.iterdir()), ["bin", "calls", "flash.sh"])
+            left = sorted(p.name for p in work.iterdir() if p.name != "backups")
+            self.assertEqual(left, ["bin", "calls", "flash.sh"])
             return result, calls
 
     def test_validated_images_flash_at_expected_offsets(self):
