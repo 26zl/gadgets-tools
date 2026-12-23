@@ -20,7 +20,7 @@ The StickC PLUS2 is a classic ESP32 with WiFi/BLE + an IR LED — but no SubGHz/
 pip install esptool
 ./flash.sh                   # or: ./flash.sh /dev/cu.usbserial-XXXX
 ```
-Or the no-tools web flasher: [bruce.computer/flasher](https://bruce.computer/flasher) → connect → pick **M5StickC PLUS2** → Flash. Bruce ships as one merged `.bin` flashed at `0x0`. `flash.sh` works on macOS/Linux; on **Windows/WSL** the web flasher is easiest (no USB passthrough), or attach the StickC with [usbipd-win](https://github.com/dorssel/usbipd-win).
+Or the no-tools web flasher: [bruce.computer/flasher](https://bruce.computer/flasher) → connect → pick **M5StickC PLUS2** → Flash. Bruce ships as one merged `.bin` flashed at `0x0`. `flash.sh` checks the download against a pinned checksum, asks before writing, and first saves the current flash as `m5stickc-plus2-backup-<time>.bin` in the current directory (`BACKUP_DIR=<dir>` moves it, `NO_BACKUP=1` skips it). `flash.sh` works on macOS/Linux; on **Windows/WSL** the web flasher is easiest (no USB passthrough), or attach the StickC with [usbipd-win](https://github.com/dorssel/usbipd-win).
 
 ## IR codes — [`ir/`](ir/)
 Universal remote database ([Lucaslhm/Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB), ~8900 `.ir` files) — Bruce reads Flipper `.ir` format directly.

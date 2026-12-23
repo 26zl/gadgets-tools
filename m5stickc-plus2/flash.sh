@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Flash Bruce onto an M5StickC PLUS2 (plug in via USB): ./flash.sh [port]
+# The current flash is saved to BACKUP_DIR (default: here) first; NO_BACKUP=1 skips that.
 set -euo pipefail
 
 REPO="BruceDevices/firmware"
@@ -9,7 +10,7 @@ TAG="1.16.1"
 ASSET_SHA256="1b99c588d57b5c33baf61a5ca2d24122cc3835a74a65553142ac3513f729efe0"
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
-sha256() { command -v sha256sum >/dev/null 2>&1 && sha256sum "$@" || shasum -a 256 "$@"; }
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
 [ -n "$TAG" ] || { echo "!! TAG is unset — pin a release tag in flash.sh."; exit 1; }
 [ -n "$ASSET_SHA256" ] || { echo "!! ASSET_SHA256 is unset — pin the release checksum in flash.sh."; exit 1; }
@@ -44,6 +45,14 @@ else echo "!! esptool not found — install: pip install esptool"; exit 1; fi
 
 read -rp "==> Flash $ASSET to $PORT? [y/N] " reply || reply=""
 case "$reply" in y | Y | yes | YES) ;; *) echo "aborted."; exit 1 ;; esac
+
+# --chip makes esptool refuse a board that is a different chip.
+if [ "${NO_BACKUP:-}" != 1 ]; then
+  BACKUP="${BACKUP_DIR:-$PWD}/m5stickc-plus2-backup-$(date +%Y%m%d-%H%M%S).bin"
+  echo "==> saving the current flash to $BACKUP"
+  "${ESPTOOL[@]}" --chip esp32 --port "$PORT" --baud 921600 read_flash 0 ALL "$BACKUP" \
+    || { echo "!! backup failed — not flashing (NO_BACKUP=1 skips the backup)"; exit 1; }
+fi
 
 echo "==> flashing on $PORT (esp32, merged image @ 0x0)"
 "${ESPTOOL[@]}" --chip esp32 --port "$PORT" --baud 921600 write_flash 0x0 "$W/$ASSET"
