@@ -11,6 +11,8 @@ import tempfile
 import unittest
 
 
+# The first Enter is the download step; the flash confirmation is typed next.
+CONFIRM = "\nbeyond1lte\n"
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 STUB = r'''#!/usr/bin/env python3
 import json
@@ -110,9 +112,9 @@ class PhoneScriptTests(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def run_script(self, name, *args, directory=SCRIPTS):
+    def run_script(self, name, *args, directory=SCRIPTS, answer=""):
         return subprocess.run(["bash", str(directory / name), *args],
-                              env=self.env, text=True, input="\n" * 20,
+                              env=self.env, text=True, input=answer + "\n" * 20,
                               capture_output=True, timeout=15)
 
     def calls(self):
@@ -233,18 +235,35 @@ class PhoneScriptTests(unittest.TestCase):
     def test_upgrade_stops_after_failed_download(self):
         scripts = self.stage_upgrade()
         self.env["DOWNLOAD_STATUS"] = "13"
-        self.assertEqual(self.run_script("upgrade.sh", directory=scripts).returncode, 13)
+        self.assertEqual(self.run_script("upgrade.sh", directory=scripts, answer=CONFIRM).returncode, 13)
         self.assertFalse(any(call[0] == "heimdall" and "flash" in call for call in self.calls()))
 
     def test_upgrade_stops_after_failed_flash(self):
         scripts = self.stage_upgrade()
-        self.assertEqual(self.run_script("upgrade.sh", directory=scripts).returncode, 12)
+        self.assertEqual(self.run_script("upgrade.sh", directory=scripts, answer=CONFIRM).returncode, 12)
         self.assertFalse(any(call[:3] == ["adb", "-d", "sideload"] for call in self.calls()))
+
+    def test_upgrade_needs_the_typed_confirmation_before_flashing(self):
+        scripts = self.stage_upgrade()
+        for answer in ("", "yes\n"):
+            with self.subTest(answer=answer):
+                self.log.unlink(missing_ok=True)
+                result = self.run_script("upgrade.sh", directory=scripts, answer=answer)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(any(call[0] == "heimdall" and "flash" in call for call in self.calls()))
+
+    def test_upgrade_refuses_another_phone_on_adb(self):
+        scripts = self.stage_upgrade()
+        self.env["DEVICE"] = "synthetic-other-device"
+        result = self.run_script("upgrade.sh", directory=scripts, answer=CONFIRM)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not beyond1lte", result.stdout)
+        self.assertFalse(any(call[0] == "heimdall" and "flash" in call for call in self.calls()))
 
     def test_upgrade_refuses_files_that_no_longer_match_the_manifest(self):
         scripts = self.stage_upgrade()
         (self.root / "nethunter-s10" / "vbmeta.img").write_bytes(b"tampered")
-        self.assertNotEqual(self.run_script("upgrade.sh", directory=scripts).returncode, 0)
+        self.assertNotEqual(self.run_script("upgrade.sh", directory=scripts, answer=CONFIRM).returncode, 0)
         self.assertFalse(any(call[0] == "heimdall" and "flash" in call for call in self.calls()))
 
     def test_upgrade_flashes_only_the_freshly_patched_image(self):
@@ -254,7 +273,7 @@ class PhoneScriptTests(unittest.TestCase):
             ["/sdcard/Download/magisk_patched-old.img"],
             ["/sdcard/Download/magisk_patched-new.img", "/sdcard/Download/magisk_patched-old.img"],
         ])
-        result = self.run_script("upgrade.sh", directory=scripts)
+        result = self.run_script("upgrade.sh", directory=scripts, answer=CONFIRM)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(["adb", "pull", "/sdcard/Download/magisk_patched-new.img",
                        "./magisk_patched.img"], self.calls())
@@ -269,7 +288,7 @@ class PhoneScriptTests(unittest.TestCase):
                 self.log.unlink(missing_ok=True)
                 (self.capture / ".patched-calls").unlink(missing_ok=True)
                 self.env["PATCHED_LISTINGS"] = json.dumps([[], after])
-                self.assertNotEqual(self.run_script("upgrade.sh", directory=scripts).returncode, 0)
+                self.assertNotEqual(self.run_script("upgrade.sh", directory=scripts, answer=CONFIRM).returncode, 0)
                 self.assertFalse(any(call[:2] == ["adb", "pull"] for call in self.calls()))
                 self.assertFalse(any(call[:3] == ["heimdall", "flash", "--BOOT"]
                                      for call in self.calls()))

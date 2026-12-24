@@ -14,7 +14,7 @@ BOOT = b"synthetic boot fixture\n"
 
 
 class FlashSafetyTests(unittest.TestCase):
-    def run_flash(self, device, *, reply="y\n", failure=""):
+    def run_flash(self, device, *, reply="y\n", failure="", no_backup=False):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             mock_bin = work / "bin"
@@ -54,8 +54,12 @@ elif name == "unzip":
     destination = Path(args[args.index("-d") + 1])
     for filename in ("bootloader.bin", "partitions.bin", "firmware.bin"):
         (destination / filename).write_bytes(b"synthetic extracted image")
-elif name == "esptool.py" and failure == "flash":
+elif name == "esptool.py" and failure == "flash" and "write_flash" in args:
     sys.exit(1)
+elif name == "esptool.py" and "read_flash" in args:
+    if failure == "backup":
+        sys.exit(1)
+    Path(args[-1]).write_bytes(b"synthetic backup")
 '''
             for name in ("gh", "curl", "unzip", "esptool.py"):
                 executable = mock_bin / name
@@ -67,13 +71,17 @@ elif name == "esptool.py" and failure == "flash":
                 FLASH_TEST_LOG=str(log),
                 FLASH_TEST_FAILURE=failure,
                 TMPDIR=str(work),
+                BACKUP_DIR=str(work / "backups"),
             )
+            if no_backup:
+                environment["NO_BACKUP"] = "1"
             result = subprocess.run(
                 ["bash", str(script), "/dev/synthetic-test-port"],
                 input=reply, text=True, capture_output=True, env=environment, timeout=10,
             )
             calls = log.read_text() if log.exists() else ""
-            self.assertEqual(sorted(p.name for p in work.iterdir()), ["bin", "calls", "flash.sh"])
+            left = sorted(p.name for p in work.iterdir() if p.name != "backups")
+            self.assertEqual(left, ["bin", "calls", "flash.sh"])
             return result, calls
 
     def test_validated_images_flash_at_expected_offsets(self):
@@ -84,7 +92,7 @@ elif name == "esptool.py" and failure == "flash":
             with self.subTest(device=device):
                 result, calls = self.run_flash(device)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                flash = next(line for line in calls.splitlines() if line.startswith("esptool.py "))
+                flash = next(line for line in calls.splitlines() if "write_flash" in line)
                 self.assertIn(f"--chip {chip} --port /dev/synthetic-test-port", flash)
                 for offset in offsets:
                     self.assertIn(f" {offset} ", flash)
@@ -114,6 +122,32 @@ elif name == "esptool.py" and failure == "flash":
                     result, calls = self.run_flash(device, reply=reply)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertNotIn("esptool.py", calls)
+
+    def test_current_flash_is_saved_before_writing(self):
+        for device, chip in (("m5stickc-plus2", "esp32"), ("t-dongle-s3", "esp32s3")):
+            with self.subTest(device=device):
+                result, calls = self.run_flash(device)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                esptool = [line for line in calls.splitlines() if line.startswith("esptool.py ")]
+                self.assertIn("--after no_reset read_flash 0 ALL", esptool[0])
+                self.assertIn(f"--chip {chip} ", esptool[0])
+                self.assertIn("write_flash", esptool[1])
+
+    def test_failed_backup_never_flashes(self):
+        for device in ("m5stickc-plus2", "t-dongle-s3"):
+            with self.subTest(device=device):
+                result, calls = self.run_flash(device, failure="backup")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("write_flash", calls)
+                self.assertNotIn("done!", result.stdout)
+
+    def test_no_backup_skips_the_read(self):
+        for device in ("m5stickc-plus2", "t-dongle-s3"):
+            with self.subTest(device=device):
+                result, calls = self.run_flash(device, no_backup=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("read_flash", calls)
+                self.assertIn("write_flash", calls)
 
     def test_flash_failure_does_not_report_success(self):
         for device in ("m5stickc-plus2", "t-dongle-s3"):

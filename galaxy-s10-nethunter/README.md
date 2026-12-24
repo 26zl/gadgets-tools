@@ -159,7 +159,7 @@ Back up Android app data, shared storage and the Kali chroot before the recovery
 
 `prepare-upgrade.sh` checks every download against a trusted SHA-256 — LineageOS against its API, Magisk (pinned **v30.7**) and `vbmeta` against pinned GitHub release digests, the Kali installer against Kali's `SHA256SUMS` — and lists them in `verified.sha256`. `upgrade.sh` flashes only those files, re-checks them first, confirms the `boot.img` on the phone matches, and flashes only a `magisk_patched*.img` created by that run. To move to a newer Magisk or `vbmeta`, update the tag and its digest together. `ai-setup.sh` pins the models to a Hugging Face revision + SHA-256 (re-checking files already present) and runs only a reviewed copy of the Claude installer; when upstream changes it, review it and update `CLAUDE_INSTALLER_SHA256`.
 
-**Easiest:** `./scripts/upgrade.sh` — run it interactively (the `vbmeta` / `setenforce` steps need a local shell). Or manually:
+**Easiest:** `./scripts/upgrade.sh` — run it interactively (the `vbmeta` / `setenforce` steps need a local shell). It stops if adb sees a phone that is not `beyond1lte`, and asks you to type `beyond1lte` before it flashes anything, because heimdall cannot tell which phone is in Download mode: keep every other phone unplugged. Or manually:
 
 1. **Recovery + AVB off** (Download mode):
 

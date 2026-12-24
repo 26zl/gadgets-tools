@@ -61,7 +61,7 @@ echo "== GPS (VK172 -> /dev/ttyACM0) =="
 if [ -e /dev/ttyACM0 ]; then
   ok "/dev/ttyACM0 present"
   lsusb 2>/dev/null | grep -qi '1546:01a7' && ok "VK172 on USB (1546:01a7)" || inf "GPS USB id not visible"
-  nmea=$(timeout 3 cat /dev/ttyACM0 2>/dev/null | grep -m1 '^\$G')
+  nmea=$(timeout 3 cat /dev/ttyACM0 2>/dev/null | grep -m1 '^[$]G')
   [ -n "$nmea" ] && ok "GPS streaming NMEA (${nmea%%,*})" || inf "no NMEA in 3s (needs sky view / powered hub)"
 else
   bad "/dev/ttyACM0 missing — GPS not enumerated"

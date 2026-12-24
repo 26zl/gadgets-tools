@@ -19,7 +19,7 @@ Download **`LILYGO-T-Dongle-S3.Firmware.binaries.zip`** from the [USBArmyKnife r
 pip install esptool          # if you don't have it
 ./flash.sh                   # or: ./flash.sh /dev/cu.usbmodemXXXX
 ```
-It downloads the firmware + `boot_app0.bin` and flashes at the ESP32-S3 offsets. Works on macOS and Linux; on **Windows/WSL** use Option B (browser) or attach the dongle to WSL with [usbipd-win](https://github.com/dorssel/usbipd-win) first.
+It downloads the firmware + `boot_app0.bin`, checks both against pinned checksums, asks before writing, saves the current flash as `t-dongle-s3-backup-<time>.bin` in the current directory (`BACKUP_DIR=<dir>` moves it, `NO_BACKUP=1` skips it) and flashes at the ESP32-S3 offsets. Works on macOS and Linux; on **Windows/WSL** use Option B (browser) or attach the dongle to WSL with [usbipd-win](https://github.com/dorssel/usbipd-win) first.
 
 **Option B — no tools (web flasher):**
 Open [esp.huhn.me](https://esp.huhn.me/) in Chrome/Edge → Connect → add the files at these offsets → Program:

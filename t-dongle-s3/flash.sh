@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Flash USBArmyKnife onto a T-Dongle-S3 in boot mode (hold button, plug in): ./flash.sh [port]
+# The current flash is saved to BACKUP_DIR (default: here) first; NO_BACKUP=1 skips that.
 set -euo pipefail
 
 REPO="i-am-shodan/USBArmyKnife"
@@ -12,7 +13,7 @@ BOOT_APP0_URL="https://raw.githubusercontent.com/espressif/arduino-esp32/3.2.0/t
 BOOT_APP0_SHA256="f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
-sha256() { command -v sha256sum >/dev/null 2>&1 && sha256sum "$@" || shasum -a 256 "$@"; }
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
 [ -n "$TAG" ] || { echo "!! TAG is unset — pin a release tag in flash.sh."; exit 1; }
 [ -n "$ASSET_SHA256" ] || { echo "!! ASSET_SHA256 is unset — pin the firmware checksum in flash.sh."; exit 1; }
@@ -25,7 +26,7 @@ echo "==> verifying $ASSET"
 unzip -o "$W/$ASSET" bootloader.bin partitions.bin firmware.bin -d "$W" >/dev/null
 
 echo "==> downloading boot_app0.bin"
-curl -fsSL -o "$W/boot_app0.bin" "$BOOT_APP0_URL"
+curl -fsSL --proto "=https" -o "$W/boot_app0.bin" "$BOOT_APP0_URL"
 [ "$(sha256 "$W/boot_app0.bin" | awk '{print $1}')" = "$BOOT_APP0_SHA256" ] \
   || { echo "!! boot_app0.bin checksum mismatch — aborting"; exit 1; }
 
@@ -54,6 +55,16 @@ else echo "!! esptool not found — install: pip install esptool"; exit 1; fi
 
 read -rp "==> Flash firmware to $PORT (esp32s3)? [y/N] " reply || reply=""
 case "$reply" in y | Y | yes | YES) ;; *) echo "aborted."; exit 1 ;; esac
+
+# --chip makes esptool refuse a board that is a different chip. --after no_reset keeps the board in the
+# bootloader for the write: a reset would start firmware that may not let esptool back in on its own.
+if [ "${NO_BACKUP:-}" != 1 ]; then
+  BACKUP="${BACKUP_DIR:-$PWD}/t-dongle-s3-backup-$(date +%Y%m%d-%H%M%S).bin"
+  mkdir -p "$(dirname "$BACKUP")"
+  echo "==> saving the current flash to $BACKUP"
+  "${ESPTOOL[@]}" --chip esp32s3 --port "$PORT" --baud 921600 --after no_reset read_flash 0 ALL "$BACKUP" \
+    || { echo "!! backup failed — not flashing (NO_BACKUP=1 skips the backup)"; exit 1; }
+fi
 
 echo "==> flashing on $PORT (esp32s3)"
 "${ESPTOOL[@]}" --chip esp32s3 --port "$PORT" --baud 921600 write_flash \
